@@ -1,6 +1,16 @@
 public enum ModuleArch: Sendable { case universal, x86_64 }
 public enum ModuleTokenScope: Sendable { case module, reader }
-public enum ModuleBackend: Sendable { case pkcs11, fastca, oneca, efy, espkDiscovery }
+public enum ModuleBackend: String, Sendable {
+    case pkcs11, fastca, oneca, efy, winca
+    case espkDiscovery = "espk-discovery"
+
+    public var isNativeESPK: Bool {
+        switch self {
+        case .fastca, .efy, .winca, .espkDiscovery: true
+        case .pkcs11, .oneca: false
+        }
+    }
+}
 
 public struct ModuleInfo: Sendable, Equatable {
     public let ca: String
@@ -66,6 +76,11 @@ public enum ModuleRegistry {
         if EfyProfile.matches(atr: atr) {
             return [ModuleInfo(ca: "EFY-CA", moduleName: "EFY-ESPK", arch: .universal,
                                isExperimental: true, tokenScope: .reader, backend: .efy)]
+        }
+        if WincaProfile.matches(atr: atr) {
+            return [ModuleInfo(ca: "WINCA", moduleName: "WINCA-ESPK", arch: .universal,
+                               isExperimental: !WincaProfile.hasVerifiedPINProtocol(atr: atr),
+                               tokenScope: .reader, backend: .winca)]
         }
         if FastCAProfile.matches(atr: atr), let fastca = table[0x69] { return [fastca] }
         if ESPKFamily.matches(atr: atr) {

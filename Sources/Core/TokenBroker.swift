@@ -53,11 +53,10 @@ public actor TokenBroker {
     /// in order (one per line read back).
     private func run(_ reqs: [HelperRequest], module: ModuleInfo, reader: String? = nil) throws -> [HelperResponse] {
         let proc = Process()
-        let nativeESPK = [.fastca, .efy, .espkDiscovery].contains(module.backend)
+        let nativeESPK = module.backend.isNativeESPK
         if nativeESPK {
             proc.executableURL = helperURL
-            let backend = module.backend == .espkDiscovery ? "espk-discovery" : (module.backend == .efy ? "efy" : "fastca")
-            proc.arguments = ["--backend", backend]
+            proc.arguments = ["--backend", module.backend.rawValue]
             if let reader { proc.arguments! += ["--reader", reader] }
         } else if module.backend == .oneca {
             proc.executableURL = helperURL

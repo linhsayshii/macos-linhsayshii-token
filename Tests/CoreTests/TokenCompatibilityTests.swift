@@ -39,6 +39,24 @@ private func variant(_ source: [UInt8], changes: [(Int, UInt8)]) -> [UInt8] {
     #expect(ModuleRegistry.lookup(atr: wrongFamily) == nil)
 }
 
+@Test func wincaDiscoveryDoesNotExtendItsPINContractToNewFirmware() throws {
+    let observed = try #require(ModuleRegistry.lookup(atr: WincaProfile.atr))
+    #expect(observed.backend == .winca && observed.tokenScope == .reader)
+    #expect(!observed.isExperimental)
+    #expect(WincaProfile.hasVerifiedPINProtocol(atr: WincaProfile.atr))
+
+    let newFirmware = variant(WincaProfile.atr, changes: [(12, 0x23)])
+    let discovery = try #require(ModuleRegistry.lookup(atr: newFirmware))
+    #expect(discovery.backend == .winca && discovery.tokenScope == .reader)
+    #expect(discovery.isExperimental)
+    #expect(!WincaProfile.hasVerifiedPINProtocol(atr: newFirmware))
+    #expect(ModuleRegistry.lookup(atr: variant(WincaProfile.atr, changes: [(8, 0x65)])) == nil)
+
+    var badChecksum = WincaProfile.atr
+    badChecksum[22] ^= 1
+    #expect(ModuleRegistry.lookup(atr: badChecksum) == nil)
+}
+
 @Test func providerCandidatesKeepIssuerAndOEMSeparateAndBoundFallbacks() throws {
     // OneCA V2's documented EnterSafe personalization is not Longmai V3.
     let onecaV2 = variant(FastCAProfile.atr, changes: [(12,0x10),(13,0x06),(14,0x31),(19,0x81)])

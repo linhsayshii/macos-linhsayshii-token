@@ -11,13 +11,22 @@ struct ESPKError: Error, CustomStringConvertible {
 
 /// OpenSC handles CCID/secure messaging. ESPK metadata and commands belong to
 /// this backend; no generic PKCS#11 module or injected shim is used.
-enum NativeESPKProfile: Sendable {
-    case fastca, efy, discovery
-    var atr: [UInt8] { self == .efy ? EfyProfile.atr : FastCAProfile.atr }
+enum NativeESPKProfile: String, Sendable {
+    case fastca, efy, winca
+    case discovery = "espk-discovery"
+
+    var atr: [UInt8] {
+        switch self {
+        case .fastca, .discovery: FastCAProfile.atr
+        case .efy: EfyProfile.atr
+        case .winca: WincaProfile.atr
+        }
+    }
     func matches(atr: [UInt8]) -> Bool {
         switch self {
         case .fastca: FastCAProfile.matches(atr: atr)
         case .efy: EfyProfile.matches(atr: atr)
+        case .winca: WincaProfile.matches(atr: atr)
         case .discovery: ESPKFamily.matches(atr: atr)
         }
     }
@@ -25,12 +34,34 @@ enum NativeESPKProfile: Sendable {
         switch self {
         case .fastca: FastCAProfile.hasVerifiedPINProtocol(atr: atr)
         case .efy: EfyProfile.hasVerifiedPINProtocol(atr: atr)
+        case .winca: WincaProfile.hasVerifiedPINProtocol(atr: atr)
         case .discovery: false
         }
     }
-    var label: String { switch self { case .fastca: "FastCA"; case .efy: "EFY-CA"; case .discovery: "ESPK" } }
-    var serialPrefix: String { switch self { case .fastca: "FASTCA-"; case .efy: "EFY-"; case .discovery: "ESPK-" } }
-    var transport: fca_profile { switch self { case .fastca: FCA_PROFILE_FASTCA; case .efy: FCA_PROFILE_EFY; case .discovery: FCA_PROFILE_DISCOVERY } }
+    var label: String {
+        switch self {
+        case .fastca: "FastCA"
+        case .efy: "EFY-CA"
+        case .winca: "WINCA"
+        case .discovery: "ESPK"
+        }
+    }
+    var serialPrefix: String {
+        switch self {
+        case .fastca: "FASTCA-"
+        case .efy: "EFY-"
+        case .winca: "WINCA-"
+        case .discovery: "ESPK-"
+        }
+    }
+    var transport: fca_profile {
+        switch self {
+        case .fastca: FCA_PROFILE_FASTCA
+        case .efy: FCA_PROFILE_EFY
+        case .winca: FCA_PROFILE_WINCA
+        case .discovery: FCA_PROFILE_DISCOVERY
+        }
+    }
 }
 
 /// The injectable boundary covers the actual connection lifetime, including

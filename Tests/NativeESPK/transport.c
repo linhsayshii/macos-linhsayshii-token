@@ -15,6 +15,8 @@ static const uint8_t fastca_atr[] = {0x3b,0x9f,0x95,0x81,0x31,0xfe,0x9f,0,0x66,0
     0x05,0x10,0x52,0x39,0x71,0xdf,0,0,0x69,0,0,0x11};
 static const uint8_t fastca_atr0631[] = {0x3b,0x9f,0x95,0x81,0x31,0xfe,0x9f,0,0x66,0x46,0x53,
     0x05,0x10,0x06,0x31,0x71,0xdf,0,0,0x69,0,0,0x4d};
+static const uint8_t winca_atr[] = {0x3b,0x9f,0x95,0x81,0x31,0xfe,0x9f,0,0x66,0x46,0x53,
+    0x05,0x10,0x52,0x39,0x71,0xdf,0,0,0x80,0,0,0xf8};
 
 static sc_reader_t *mock_reader(sc_context_t *ctx, const char *name) { return &reader; }
 static int mock_connect(sc_reader_t *r, sc_card_t **out) { *out = &device; return 0; }
@@ -153,6 +155,21 @@ int main(void) {
     }
     fixture(fastca_atr);
     assert(fca_card_open_profile(&runtime,"fixture",FCA_PROFILE_DISCOVERY,&card)==0 && card);
+    assert(login(card,&sw)==FCA_DISCOVERY_ONLY && !auths && !card->attempted);
+    fca_card_close(card);
+
+    fixture(winca_atr);
+    assert(fca_card_open(&runtime,"fixture",&card)==FCA_INVALID && !card && !locks);
+    assert(fca_card_open_profile(&runtime,"fixture",FCA_PROFILE_WINCA,&card)==0 && card);
+    assert(resets==1 && locks==1 && refreshes==1);
+    assert(login(card,&sw)==0 && sign(card,&sw)==0 && auths==1 && mses==1 && psos==1);
+    fca_card_close(card);
+    assert(resets==2 && unlocks==1);
+
+    fixture(winca_atr);
+    device.atr.value[12]^=1;
+    device.atr.value[22]^=1;
+    assert(fca_card_open_profile(&runtime,"fixture",FCA_PROFILE_WINCA,&card)==0 && card);
     assert(login(card,&sw)==FCA_DISCOVERY_ONLY && !auths && !card->attempted);
     fca_card_close(card);
     puts("PASS native ESPK mock transport: family discovery, independent PIN guard, reset, no retries, MSE/PSO framing, cleanup");

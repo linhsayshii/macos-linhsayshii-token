@@ -110,6 +110,7 @@ khác với lần xác thực PIN người dùng; báo cáo phải phân biệt 
 | FastCA ESPK 100631 | Đọc thật; user thấy trong app | Contract đã bật; chưa có ký mới trên chiếc này | Chưa xác minh |
 | FastCA/EFY firmware mới trong mask | Family + metadata probe; fixtures offline | Chỉ đọc khi chưa map PIN contract; chưa có hardware coverage | Chưa xác minh |
 | EFY ESPK 101139 | Đọc thật | User đã xác nhận Ký thử và verify OK | Chưa xác minh |
+| WINCA V1 ESPK 105239 | Đọc thật bằng OpenSC 0.27.1 | Ký thử và xác minh thành công trên token thật | Chưa xác minh |
 | OneCA V3 Longmai | Đọc thật trong app | Native ARM64 đã có chứng cứ ký; provider hiện giữ nguyên | Chưa xác minh chung |
 | OneCA V1 Longmai | Nhận diện registry | Thiếu provider đã kiểm chứng, không tải F3 tự động | Chưa xác minh |
 | OneCA V2 EnterSafe | Candidate ESPK theo registry, chưa đọc hardware mới | Chưa map PIN contract | Chưa xác minh |
@@ -132,3 +133,27 @@ nhập PIN, xác thực hoặc ký trong lượt này. [Evidence tích hợp](re
 
 Kết quả fixture synthetic không được dùng để tuyên bố số lượng thiết bị thực đã
 hỗ trợ, hoặc suy rằng mọi model mới đều có thể xác thực/ký/được portal chấp nhận.
+
+## WINCA V1 — 02/12/2026
+
+- Token thật là Feitian `09ee:080a`, đầu đọc `FT ePass2003Auto`, ATR
+  `3b9f958131fe9f006646530510523971df0000800000f8`. OpenSC chọn `epass2003`.
+  Backend ESPK đọc được catalog, tìm một chứng thư RSA-2048 do `WINCA` cấp và
+  xác nhận public key của chứng thư khớp metadata khóa trên token.
+- Hai file trên ổ `WINCA` là bộ tải cài đặt online. Bản macOS có hai slice
+  arm64/x86_64 và chứa một script Python tải/chạy script từ mạng. Từ bản Windows
+  offline của WGROUP, giải nén tĩnh được hai bản PKCS#11 x86/x64 có `ENTERSAFE-ESPK`.
+  SHA-256 của DLL x64 là `4c8ce0430abbab1ec05b0f297bfd7d39bc1b58f477db6199d032b419bbf05934`.
+- DLL x64 có phép biến đổi byte PIN gốc tại `0x18008ee78`, primitive challenge
+  tại `0x18008a294`, và MSE/PSO cùng backend ESPK tại `0x18008cfb8`. DLL cũng có
+  đường xác thực dùng verifier 24 byte tại `0x18008caec`. Lần ký thử đầu trên Mac
+  dùng đường đó và nhận `SW=6700` ở bước xác thực.
+- Profile WINCA hiện dùng đường challenge 8 byte của backend ESPK. Token thật
+  đã trả lời `GET CHALLENGE`; probe chặn lệnh xác thực giả lập trước khi gửi tới
+  thẻ. Sau khi đổi profile, lần **Ký thử** bằng PIN do người dùng nhập trực tiếp
+  trong app thành công. Helper xác minh chữ ký RSA bằng chứng thư tương ứng
+  trước khi app ghi kết quả thành công.
+- Family matcher và customer byte `80` chọn WINCA để đọc metadata. Luồng ký thử
+  được bật cho ATR đã đo. Helper kiểm tra lại ATR và driver sau khi kết nối,
+  dùng cardid và ghép chứng thư/khóa theo metadata. Người dùng duyệt và nhập PIN
+  trong app, mỗi lần ký có một lần xác thực và chữ ký được kiểm tra bằng chứng thư.

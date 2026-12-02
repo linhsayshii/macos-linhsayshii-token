@@ -37,6 +37,7 @@ public enum TokenCompatibility {
     public static let providers: [Provider] = [
         .init(issuerHint: "FastCA", hardwareFamily: ESPKFamily.name, discoveryRule: "OpenSC family + customer 69 + ESPK preflight", runtime: "OpenSC 0.27.1", backend: .fastca),
         .init(issuerHint: "EFY-CA", hardwareFamily: ESPKFamily.name, discoveryRule: "OpenSC family + customer 51 + ESPK preflight", runtime: "OpenSC 0.27.1", backend: .efy),
+        .init(issuerHint: "WINCA V1", hardwareFamily: ESPKFamily.name, discoveryRule: "OpenSC family + customer 80 + ESPK preflight", runtime: "OpenSC 0.27.1", backend: .winca),
         .init(issuerHint: "Unknown / other issuer", hardwareFamily: ESPKFamily.name, discoveryRule: "OpenSC family + public ESPK preflight; discovery only", runtime: "OpenSC 0.27.1", backend: .espkDiscovery),
         .init(issuerHint: "OneCA V3", hardwareFamily: "Longmai mToken", discoveryRule: "Measured ATR + unique physical reader/token", runtime: "Hash-pinned CryptoIDA F2", backend: .oneca),
         .init(issuerHint: "VNPT / NC-CA / CMC / I-CA", hardwareFamily: "Vendor middleware", discoveryRule: "Registered PKCS#11 provider + physical reader match for unseen ATR", runtime: "Matching installed vendor module", backend: .pkcs11),

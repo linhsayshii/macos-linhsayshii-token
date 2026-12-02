@@ -12,9 +12,9 @@ func emit(_ r: HelperResponse) {
 
 let args = CommandLine.arguments
 let backend: any TokenBackend
-if let i = args.firstIndex(of: "--backend"), i + 1 < args.count, ["fastca", "efy", "espk-discovery"].contains(args[i + 1]) {
+if let i = args.firstIndex(of: "--backend"), i + 1 < args.count,
+   let profile = NativeESPKProfile(rawValue: args[i + 1]) {
     ts_set_reencoding_enabled(0)
-    let profile: NativeESPKProfile = args[i + 1] == "espk-discovery" ? .discovery : (args[i + 1] == "efy" ? .efy : .fastca)
     let reader = args.firstIndex(of: "--reader").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
     backend = ESPKBackend(profile: profile, scan: { ReaderScanner().readers().filter { reader == nil || $0.reader == reader } })
 } else if let i = args.firstIndex(of: "--module"), i + 1 < args.count {
@@ -25,7 +25,7 @@ if let i = args.firstIndex(of: "--backend"), i + 1 < args.count, ["fastca", "efy
         backend = PKCS11(modulePath: args[i + 1])
     }
 } else {
-    FileHandle.standardError.write(Data("expected --module <path> or --backend fastca|efy\n".utf8))
+    FileHandle.standardError.write(Data("expected --module <path> or --backend fastca|efy|winca|espk-discovery\n".utf8))
     exit(2)
 }
 

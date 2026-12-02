@@ -76,7 +76,7 @@ private func backend(_ card: Card, profile: NativeESPKProfile = .efy) -> ESPKBac
     ESPKBackend(profile: profile, scan: { [("synthetic reader", profile.atr)] }, connect: { _ in card })
 }
 
-@Test(arguments: [NativeESPKProfile.fastca, .efy, .discovery])
+@Test(arguments: [NativeESPKProfile.fastca, .efy, .winca, .discovery])
 func familyDiscoveryReadsMetadataButRejectsUnknownPINProtocol(profile: NativeESPKProfile) throws {
     let card = try Card()
     var atr = profile.atr; atr[12] = 0x23; atr[13] = 0; atr[14] = 0x25

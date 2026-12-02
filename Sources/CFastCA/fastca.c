@@ -114,7 +114,15 @@ static int espk_family_matches(const uint8_t *atr, size_t length) {
 int fca_card_open_profile(fca_runtime *r, const char *reader, fca_profile profile, fca_card **out) {
     if (!out) return FCA_INVALID;
     *out = NULL;
-    if (!r || !reader || (profile != FCA_PROFILE_FASTCA && profile != FCA_PROFILE_EFY && profile != FCA_PROFILE_DISCOVERY)) return FCA_INVALID;
+    if (!r || !reader) return FCA_INVALID;
+    uint8_t customer;
+    switch (profile) {
+        case FCA_PROFILE_FASTCA: customer = 0x69; break;
+        case FCA_PROFILE_EFY: customer = 0x51; break;
+        case FCA_PROFILE_DISCOVERY: customer = 0; break;
+        case FCA_PROFILE_WINCA: customer = 0x80; break;
+        default: return FCA_INVALID;
+    }
     sc_reader_t *device = r->get_reader(r->context, reader);
     if (!device) return SC_ERROR_READER;
     fca_card *c = calloc(1, sizeof(*c));
@@ -128,25 +136,35 @@ int fca_card_open_profile(fca_runtime *r, const char *reader, fca_profile profil
                           0x05,0x10,0x06,0x31,0x71,0xdf,0,0,0x69,0,0,0x4d};
     const uint8_t efy_atr[] = {0x3b,0x9f,0x95,0x81,0x31,0xfe,0x9f,0,0x66,0x46,0x53,
                           0x05,0x10,0x11,0x39,0x71,0xdf,0,0,0x51,0,0,0x6a};
+    const uint8_t winca_atr[] = {0x3b,0x9f,0x95,0x81,0x31,0xfe,0x9f,0,0x66,0x46,0x53,
+                          0x05,0x10,0x52,0x39,0x71,0xdf,0,0,0x80,0,0,0xf8};
     const uint8_t *atr = c->card->atr.value;
-    int measured_profile = c->card->atr.len == sizeof(fastca_atr) &&
-        (profile == FCA_PROFILE_EFY ? !memcmp(c->card->atr.value, efy_atr, sizeof(efy_atr)) :
-         (!memcmp(c->card->atr.value, fastca_atr, sizeof(fastca_atr)) ||
-          !memcmp(c->card->atr.value, fastca_atr0631, sizeof(fastca_atr0631))));
-    int matches = espk_family_matches(atr, c->card->atr.len) &&
-        (profile == FCA_PROFILE_DISCOVERY || atr[19] == (profile == FCA_PROFILE_EFY ? 0x51 : 0x69));
-    if (!matches ||
+    if (!espk_family_matches(atr, c->card->atr.len) ||
+        (profile != FCA_PROFILE_DISCOVERY && atr[19] != customer) ||
         !c->card->driver || !c->card->driver->short_name || strcmp(c->card->driver->short_name, "epass2003")) {
         rv = FCA_INVALID;
         goto fail;
     }
-    c->authentication_allowed = profile != FCA_PROFILE_DISCOVERY && measured_profile;
+    switch (profile) {
+        case FCA_PROFILE_FASTCA:
+            c->authentication_allowed = !memcmp(atr, fastca_atr, sizeof(fastca_atr)) ||
+                                        !memcmp(atr, fastca_atr0631, sizeof(fastca_atr0631));
+            break;
+        case FCA_PROFILE_EFY:
+            c->authentication_allowed = !memcmp(atr, efy_atr, sizeof(efy_atr));
+            break;
+        case FCA_PROFILE_WINCA:
+            c->authentication_allowed = !memcmp(atr, winca_atr, sizeof(winca_atr));
+            break;
+        case FCA_PROFILE_DISCOVERY:
+            break;
+    }
     rv = r->lock(c->card);
     if (rv < 0) goto fail;
     c->locked = 1;
     // A prior helper may have crashed while authenticated. Clear that state
-    // before metadata/PIN handling on every EFY connection, including reads.
-    if (profile == FCA_PROFILE_EFY || profile == FCA_PROFILE_DISCOVERY) {
+    // before metadata/PIN handling on profiles that reopen secure messaging.
+    if (profile != FCA_PROFILE_FASTCA) {
         rv = r->reset(c->card, 0);
         if (rv < 0) goto fail;
         // sc_reset resets only the reader, leaving OpenSC's old SM keys in

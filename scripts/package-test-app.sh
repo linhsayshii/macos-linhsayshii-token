@@ -11,7 +11,20 @@ for TASK_FILE in App TokenHelper libTSShim.dylib; do
     [[ -f "$TASK_BIN/$TASK_FILE" ]] || { print -u2 "Build first; missing $TASK_FILE"; exit 1; }
 done
 "$TASK_ROOT/scripts/test-env.sh" setup-fastca
-mkdir -p "$TASK_APP/Contents/MacOS"
+TASK_ICON_WORK=$(mktemp -d "${TMPDIR:-/tmp}/tokensigner-icon.XXXXXX")
+trap 'rm -rf -- "$TASK_ICON_WORK"' EXIT
+TASK_ICONSET="$TASK_ICON_WORK/TokenSigner.iconset"
+TASK_ICON_SOURCE="$TASK_ROOT/Assets/TokenSigner.png"
+mkdir "$TASK_ICONSET"
+for task_size in 16 32 128 256 512; do
+    task_retina=$((task_size * 2))
+    sips -z "$task_size" "$task_size" "$TASK_ICON_SOURCE" --out "$TASK_ICONSET/icon_${task_size}x${task_size}.png" >/dev/null
+    sips -z "$task_retina" "$task_retina" "$TASK_ICON_SOURCE" --out "$TASK_ICONSET/icon_${task_size}x${task_size}@2x.png" >/dev/null
+done
+iconutil --convert icns --output "$TASK_ICON_WORK/TokenSigner.icns" "$TASK_ICONSET"
+
+mkdir -p "$TASK_APP/Contents/MacOS" "$TASK_APP/Contents/Resources"
+cp "$TASK_ICON_WORK/TokenSigner.icns" "$TASK_APP/Contents/Resources/TokenSigner.icns"
 for TASK_FILE in App TokenHelper libTSShim.dylib; do
     cp "$TASK_BIN/$TASK_FILE" "$TASK_APP/Contents/MacOS/$TASK_FILE"
     codesign --force --sign - "$TASK_APP/Contents/MacOS/$TASK_FILE"
@@ -24,6 +37,7 @@ cat > "$TASK_APP/Contents/Info.plist" <<'PLIST'
 <key>CFBundleIdentifier</key><string>local.TokenSigner.AppTest</string>
 <key>CFBundleName</key><string>TokenSigner</string>
 <key>CFBundleDisplayName</key><string>TokenSigner</string>
+<key>CFBundleIconFile</key><string>TokenSigner.icns</string>
 <key>CFBundleExecutable</key><string>App</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>1</string>
@@ -34,4 +48,6 @@ PLIST
 codesign --force --sign - "$TASK_APP"
 codesign --verify --strict "$TASK_APP"
 python3 "$TASK_ROOT/scripts/check-packaged-shim.py"
+# A rebuilt bundle can otherwise retain its old icon in Launch Services.
+touch "$TASK_APP"
 print "$TASK_APP"

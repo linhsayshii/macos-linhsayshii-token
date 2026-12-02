@@ -393,8 +393,7 @@ public final class AppModel: ObservableObject {
             row.experimental = first.isExperimental
             var firstFailure: TokenFailure?
             for module in candidates {
-                let nativeESPK = [.fastca, .efy, .espkDiscovery].contains(module.backend)
-                let scope = nativeESPK ? r.reader : nil
+                let scope = module.backend.isNativeESPK ? r.reader : nil
                 let response: HelperResponse
                 do {
                     if module.tokenScope == .module, let cached = moduleResponses[module.moduleName] { response = cached }
